@@ -18,6 +18,7 @@
 #include <BufferAllocator/BufferAllocatorWrapper.h>
 #include <errno.h>
 #include <sys/types.h>
+#include <unistd.h>
 
 extern "C" {
 
@@ -28,6 +29,20 @@ BufferAllocator* CreateDmabufHeapBufferAllocator() {
 void FreeDmabufHeapBufferAllocator(BufferAllocator* buffer_allocator) {
     delete buffer_allocator;
 };
+
+int DmabufHeapAlloc3(BufferAllocator* buffer_allocator, const char* heap_name, size_t len,
+                     const char* buf_name, unsigned int heap_flags) {
+    if (!buffer_allocator) return -EINVAL;
+    int fd = buffer_allocator->Alloc(heap_name, len, heap_flags);
+    if (fd < 0) return fd;
+    if (buf_name == nullptr || buf_name[0] == '\0') buf_name = heap_name;
+    if (buffer_allocator->DmabufSetName(fd, buf_name)) {
+        int ret = -errno;
+        close(fd);
+        return ret;
+    }
+    return fd;
+}
 
 int DmabufHeapAlloc2(BufferAllocator* buffer_allocator, const char* heap_name, size_t len,
                     unsigned int heap_flags) {
@@ -44,6 +59,20 @@ int DmabufHeapAlloc(BufferAllocator* buffer_allocator, const char* heap_name, si
 int DmabufSetName(BufferAllocator* buffer_allocator, unsigned int dmabuf_fd, const char* name) {
     if (!buffer_allocator) return -EINVAL;
     return buffer_allocator->DmabufSetName(dmabuf_fd, name);
+}
+
+int DmabufHeapAllocSystem3(BufferAllocator* buffer_allocator, bool cpu_access, size_t len,
+                           const char* buf_name, unsigned int heap_flags) {
+    if (!buffer_allocator) return -EINVAL;
+    int fd = buffer_allocator->AllocSystem(cpu_access, len, heap_flags);
+    if (fd < 0) return fd;
+    if (buf_name == nullptr || buf_name[0] == '\0') buf_name = kDmabufSystemHeapName;
+    if (buffer_allocator->DmabufSetName(fd, buf_name)) {
+        int ret = -errno;
+        close(fd);
+        return ret;
+    }
+    return fd;
 }
 
 int DmabufHeapAllocSystem2(BufferAllocator* buffer_allocator, bool cpu_access, size_t len,
